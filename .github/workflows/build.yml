@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan proyek (ekstrak ZIP jika ada)
+        run: |
+          if ls *.zip >/dev/null 2>&1; then
+            mkdir work
+            unzip -q -o "$(ls *.zip | head -1)" -d work
+            ROOT=work
+          else
+            ROOT=.
+          fi
+          SETTINGS=$(find "$ROOT" -name settings.gradle | head -1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle tidak ditemukan. Pastikan ToonDriver.zip sudah diunggah ke repo ini."
+            exit 1
+          fi
+          echo "PROJ=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          cd "$PROJ"
+          gradle assembleDebug --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/hasil"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/hasil/ToonDriver.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToonDriver-APK
+          path: hasil/ToonDriver.apk
